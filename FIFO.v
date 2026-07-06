@@ -10,7 +10,7 @@
 //              full        - флаг заполненности буфера
 // ===============================================================
 module FIFO #(
-    parameter DEPTH     = 3,
+    parameter DEPTH     = 32,
     parameter WIDTH     = 10,
     parameter ADDR_W    = $clog2(DEPTH)
 )(
