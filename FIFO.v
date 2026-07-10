@@ -1,3 +1,5 @@
+`include "FIFO_h.v"
+
 // ==============Буфер FIFO============================
 // PARAMETERS:  DEPTH       - кол-во строк буфера
 //              WIDTH       - ширина строки буфера
@@ -10,9 +12,9 @@
 //              full        - флаг заполненности буфера
 // ===============================================================
 module FIFO #(
-    parameter DEPTH     = 32,
-    parameter WIDTH     = 10,
-    parameter ADDR_W    = $clog2(DEPTH)
+    parameter DEPTH     = `DEPTH,
+    parameter WIDTH     = `WIDTH,
+    parameter ADDR_W    = $clog2(DEPTH + 1)
 )(
     input clock,
     input reset,
@@ -21,7 +23,7 @@ module FIFO #(
     input [WIDTH - 1:0] data_in,
 
     output reg [WIDTH - 1:0] data_out,
-    output val,
+    output reg val,
     output full    
 );
     // для удобства внутренней логики вводим переменную empty
@@ -43,7 +45,6 @@ module FIFO #(
 
     assign full  = (size == DEPTH);
     assign empty = (size == 0);
-    assign val   = (pop & !empty);
 
     always @(posedge clock) begin
         if (reset) begin
@@ -52,31 +53,34 @@ module FIFO #(
             size <= 0;
         end
         else begin
-            if (push & pop) begin               // если одновременно убираем и вставляем элемент
-                if (head == tail) begin         // если этот остался всего один элемент
+            // data_out <= (push & pop & head == tail) ? data_in       :
+            //             (push & pop & head != tail) ? buffer[tail]  :
+            //             (pop  & ~empty)             ? buffer[tail]  : data_out;
+            if (push & pop & head == tail) begin
                     data_out <= data_in;
-                end else begin                  // если head и tail указывают на разные элементы
+                    val <= 1;
+            end else if (push & pop & head != tail) begin              
                     buffer[head] <= data_in;
                     data_out     <= buffer[tail];
 
-                    tail <= (tail == DEPTH - 1) ? 0 : tail + 1;
                     head <= (head == DEPTH - 1) ? 0 : head + 1;
-                end
-            end
-            else begin                          // если производим только одно действие
-                if (pop & ~empty) begin         // только удаление
+                    tail <= (tail == DEPTH - 1) ? 0 : tail + 1;
+                    val <= 1;
+            end else if (pop & ~empty) begin
                     data_out <= buffer[tail];
 
                     tail <= (tail == DEPTH - 1) ? 0 : tail + 1;
                     size <= size - 1;
-                end
-                else if (push & ~full) begin    // только вставка
+                    val <= 1;
+            end else if (push & ~full) begin
                     buffer[head] <= data_in;
 
                     head <= (head == DEPTH - 1) ? 0 : head + 1;
                     size <= size + 1;
-                end
+                    val <= 0;
             end
+            else 
+                val <= 0;
         end
     end
 endmodule
