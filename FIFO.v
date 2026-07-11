@@ -58,8 +58,8 @@ module FIFO #(
 
 // ---------------buffer-----------------    
     always @(posedge clock)
-        buffer[head] <= (~reset & push & pop & ~empty) ? data_in :
-                        (~reset & push & ~full)        ? data_in : buffer[head];
+        buffer[head] <= (push & pop & ~empty) ? data_in :
+                        (push & ~full)        ? data_in : buffer[head];
 // --------------------------------------    
 
 
@@ -74,8 +74,8 @@ module FIFO #(
         if (reset)
             LastOpIsPush <= 0;
         else
-            LastOpIsPush <= (push & ~pop) ? 1 :
-                            (pop)         ? 0 : LastOpIsPush;
+            LastOpIsPush <= (push & pop)    ? LastOpIsPush :
+                            (push & ~pop)   ? 1 : 0;
 // --------------------------------------    
 
 
