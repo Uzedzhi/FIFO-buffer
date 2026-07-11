@@ -41,46 +41,59 @@ module FIFO #(
     reg [WIDTH  - 1:0]  buffer [0:DEPTH - 1];
     reg [ADDR_W - 1:0]  tail;
     reg [ADDR_W - 1:0]  head;
-    reg [ADDR_W - 1:0]  size;
+    reg LastOpIsPush;
 
-    assign full  = (size == DEPTH);
-    assign empty = (size == 0);
+    assign full  = (head == tail &&  LastOpIsPush);
+    assign empty = (head == tail && ~LastOpIsPush);
 
-    always @(posedge clock) begin
-        if (reset) begin
-            tail <= 0;
+// -------------data_out-----------------
+    always @(posedge clock)
+        if (reset)
+            data_out <= 0;
+        else
+            data_out <= (push & pop & empty)    ? data_in       :
+                        (pop  & ~empty)         ? buffer[tail]  : data_out;
+// --------------------------------------    
+
+
+// ---------------buffer-----------------    
+    always @(posedge clock)
+        buffer[head] <= (~reset & push & pop & ~empty) ? data_in :
+                        (~reset & push & ~full)        ? data_in : buffer[head];
+// --------------------------------------    
+
+
+// ----------------val-------------------    
+    always @(posedge clock)
+        val <= (push & pop | pop & ~empty) ? 1 : 0;
+// --------------------------------------    
+
+
+// -------------LastOpIsPush-------------    
+    always @(posedge clock)
+        if (reset)
+            LastOpIsPush <= 0;
+        else
+            LastOpIsPush <= (push & ~pop) ? 1 :
+                            (pop)         ? 0 : LastOpIsPush;
+// --------------------------------------    
+
+
+// -----------------head-----------------    
+    always @(posedge clock)
+        if (reset)
             head <= 0;
-            size <= 0;
-        end
-        else begin
-            // data_out <= (push & pop & head == tail) ? data_in       :
-            //             (push & pop & head != tail) ? buffer[tail]  :
-            //             (pop  & ~empty)             ? buffer[tail]  : data_out;
-            if (push & pop & head == tail) begin
-                    data_out <= data_in;
-                    val <= 1;
-            end else if (push & pop & head != tail) begin              
-                    buffer[head] <= data_in;
-                    data_out     <= buffer[tail];
+        else
+            head <= (push & pop  & ~empty)  ? (head == DEPTH - 1) ? 0 : head + 1 :
+                    (~pop & push & ~full)   ? (head == DEPTH - 1) ? 0 : head + 1 : head;
+// --------------------------------------    
 
-                    head <= (head == DEPTH - 1) ? 0 : head + 1;
-                    tail <= (tail == DEPTH - 1) ? 0 : tail + 1;
-                    val <= 1;
-            end else if (pop & ~empty) begin
-                    data_out <= buffer[tail];
 
-                    tail <= (tail == DEPTH - 1) ? 0 : tail + 1;
-                    size <= size - 1;
-                    val <= 1;
-            end else if (push & ~full) begin
-                    buffer[head] <= data_in;
-
-                    head <= (head == DEPTH - 1) ? 0 : head + 1;
-                    size <= size + 1;
-                    val <= 0;
-            end
-            else 
-                val <= 0;
-        end
-    end
+// -----------------tail-----------------    
+    always @(posedge clock)
+        if (reset)
+            tail <= 0;
+        else
+            tail <= (pop & ~empty) ? (tail == DEPTH - 1) ? 0 : tail + 1 : tail;
+// --------------------------------------    
 endmodule

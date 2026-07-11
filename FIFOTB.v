@@ -56,6 +56,9 @@ module TB();
         @(negedge clock);
         reset = 0;
 
+        push  <= 0;
+        pop   <= 0;
+
 // ------------Запись в массив рандомных чисел-------------
         Result = $value$plusargs("seed=%d", Temp);
 
